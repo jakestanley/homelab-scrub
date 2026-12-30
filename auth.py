@@ -5,6 +5,7 @@ Run `python auth.py` to choose a username and password and create the secrets fi
 import getpass
 import hashlib
 import hmac
+import ipaddress
 import os
 import secrets
 import sys
@@ -34,6 +35,10 @@ FAILURE_WINDOW_SECONDS = 300
 
 class SecretsError(Exception):
     """The secrets file is missing or invalid. Messages never include secret values."""
+
+
+class ProxyConfigError(Exception):
+    """Proxy mode is on, but the proxy's address isn't configured."""
 
 
 def load_secrets(path):
@@ -106,6 +111,11 @@ class LoginThrottle:
 
 def init_app(app, credentials):
     """Require a login on every route of app, and add /login, /logout and /health."""
+    if config.BEHIND_HTTPS_PROXY and not config.TRUSTED_PROXIES:
+        raise ProxyConfigError(
+            "BEHIND_HTTPS_PROXY is on, so TRUSTED_PROXIES must be set to the address the proxy connects from. "
+            "To open the app directly over http://, set BEHIND_HTTPS_PROXY=false."
+        )
     throttle = LoginThrottle()
 
     # Derived from both values, so changing the password also signs out every session
@@ -133,6 +143,19 @@ def init_app(app, credentials):
         if next_path not in RETURN_PATHS:
             next_path = '/'
         return render_template('login.html', error=error, next_path=next_path), status
+
+    @app.before_request
+    def reject_direct_connections():
+        # Must run first: everything after this relies on the proxy's X-Forwarded-* headers.
+        # /health stays open for container health checks.
+        if not config.BEHIND_HTTPS_PROXY or request.endpoint == 'health':
+            return None
+        # ProxyFix replaces remote_addr with the forwarded address; this is the actual connection's
+        peer = request.environ['werkzeug.proxy_fix.orig']['REMOTE_ADDR']
+        if any(ipaddress.ip_address(peer) in network for network in config.TRUSTED_PROXIES):
+            return None
+        app.logger.warning('Refused a direct connection from %s', peer)
+        return jsonify({'error': 'Direct access refused. Use the https:// address.'}), 403
 
     @app.before_request
     def reject_cross_origin_writes():

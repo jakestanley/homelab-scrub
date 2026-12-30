@@ -1,4 +1,5 @@
 """Login tests. Run with: venv/bin/python -m unittest discover -s tests -t ."""
+import ipaddress
 import os
 import stat
 import tempfile
@@ -158,7 +159,8 @@ class LoginTest(unittest.TestCase):
 
 class HttpsProxyTest(unittest.TestCase):
     def setUp(self):
-        patcher = mock.patch.object(config, 'BEHIND_HTTPS_PROXY', True)
+        patcher = mock.patch.multiple(
+            config, BEHIND_HTTPS_PROXY=True, TRUSTED_PROXIES=[ipaddress.ip_network('127.0.0.1')])
         patcher.start()
         self.addCleanup(patcher.stop)
         self.client = new_app().test_client()
@@ -168,6 +170,29 @@ class HttpsProxyTest(unittest.TestCase):
             'X-Forwarded-Proto': 'https', 'X-Forwarded-For': '10.0.0.5', 'Origin': 'https://localhost'})
         self.assertEqual(response.status_code, 302)
         self.assertIn('Secure', response.headers['Set-Cookie'])
+
+    def test_direct_connections_are_refused(self):
+        direct = {'REMOTE_ADDR': '10.0.0.9'}
+        # Pretending to be the proxy in headers doesn't help
+        headers = {'X-Forwarded-Proto': 'https', 'X-Forwarded-For': '127.0.0.1'}
+        for path in ('/', '/login', '/api/thing', '/static/session.js', '/missing'):
+            response = self.client.get(path, headers=headers, environ_base=direct)
+            self.assertEqual(response.status_code, 403, path)
+        self.assertEqual(log_in(self.client, headers=headers, environ_base=direct).status_code, 403)
+        self.assertEqual(self.client.get('/health', environ_base=direct).status_code, 200)
+
+    def test_a_stolen_cookie_is_refused_directly(self):
+        headers = {'X-Forwarded-Proto': 'https', 'X-Forwarded-For': '10.0.0.5'}
+        log_in(self.client, headers=headers, base_url='https://localhost')
+        ok = self.client.get('/api/thing', headers=headers, base_url='https://localhost')
+        self.assertEqual(ok.status_code, 200)
+        direct = self.client.get('/api/thing', headers=headers, base_url='https://localhost',
+                                 environ_base={'REMOTE_ADDR': '10.0.0.9'})
+        self.assertEqual(direct.status_code, 403)
+
+    def test_proxy_address_is_required(self):
+        with mock.patch.object(config, 'TRUSTED_PROXIES', []), self.assertRaises(auth.ProxyConfigError):
+            new_app()
 
     def test_plain_http_login_is_refused(self):
         response = log_in(self.client)

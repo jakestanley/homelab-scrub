@@ -1,4 +1,5 @@
 """Application configuration, read from environment variables (and .env)."""
+import ipaddress
 import os
 
 from dotenv import load_dotenv
@@ -30,8 +31,12 @@ DEBUG = os.environ.get('DEBUG', 'false').lower() == 'true'
 
 # Login credentials (see auth.py)
 SECRETS_FILE = _path('TRICKPLAY_SECRETS_FILE', './secrets.yaml')
-# Only true when every request comes through a reverse proxy that serves HTTPS
-BEHIND_HTTPS_PROXY = os.environ.get('BEHIND_HTTPS_PROXY', 'false').lower() == 'true'
+# Only accept requests that come through a reverse proxy serving HTTPS
+BEHIND_HTTPS_PROXY = os.environ.get('BEHIND_HTTPS_PROXY', 'true').lower() == 'true'
+# Addresses (or CIDR ranges) that proxy connects from
+TRUSTED_PROXIES = [
+    ipaddress.ip_network(p.strip()) for p in os.environ.get('TRUSTED_PROXIES', '').split(',') if p.strip()
+]
 
 # Number of concurrent preview generators
 MAX_WORKERS = _int('MAX_WORKERS', 1)

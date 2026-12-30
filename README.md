@@ -20,7 +20,7 @@ A web app for quickly reviewing a video library. Every video gets a short, fast-
 ./run.sh
 ```
 
-The first run creates `.env` from `.env.example` and exits so you can edit it. Then choose a login and start it:
+The first run creates `.env` from `.env.example` and exits so you can edit it. To open the app directly over `http://`, set `BEHIND_HTTPS_PROXY=false`. Then choose a login and start it:
 
 ```bash
 ./run.sh                   # installs dependencies, then stops because there's no login yet
@@ -48,7 +48,8 @@ Set in `.env` (see `.env.example`):
 | `PORT` | `5003` | HTTP port |
 | `DEBUG` | `false` | Flask debug mode |
 | `TRICKPLAY_SECRETS_FILE` | `./secrets.yaml` | Login credentials file |
-| `BEHIND_HTTPS_PROXY` | `false` | Set to `true` behind an HTTPS reverse proxy |
+| `BEHIND_HTTPS_PROXY` | `true` | Only accept connections from an HTTPS reverse proxy. Set to `false` to open the app directly |
+| `TRUSTED_PROXIES` | | Addresses the proxy connects from (comma-separated, CIDR allowed). Required when `BEHIND_HTTPS_PROXY` is `true` |
 
 ## Login
 
@@ -59,7 +60,18 @@ Set in `.env` (see `.env.example`):
 - After 5 failed logins in 5 minutes, that address has to wait.
 - POST requests from other sites are refused.
 
-Over plain HTTP, the password and cookie can be read by anyone able to intercept the traffic. Behind nginx with HTTPS, set `BEHIND_HTTPS_PROXY=true`. The app's own port should then only be reachable by the proxy, because the app trusts the `X-Forwarded-*` headers it receives.
+### Behind a reverse proxy
+
+With `BEHIND_HTTPS_PROXY=true`, connections from any address not in `TRUSTED_PROXIES` get `403`, except to `/health`. Check this after deploying, from a machine that isn't the proxy:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' http://<app host>:<port>/login    # 403: direct access refused
+curl -s -o /dev/null -w '%{http_code}\n' https://<public name>/login       # 200: through the proxy
+```
+
+If the second one returns `403`, the log shows the address the app saw. In Docker, don't trust the bridge gateway's address without checking the first command still returns `403`: direct connections can arrive from it too.
+
+With `BEHIND_HTTPS_PROXY=false`, the password and cookie cross the network unencrypted.
 
 Run the tests with `venv/bin/python -m unittest discover -s tests -t .`
 

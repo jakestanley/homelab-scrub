@@ -15,8 +15,8 @@ import worker
 app = Flask(__name__)
 try:
     auth.init_app(app, auth.load_secrets(config.SECRETS_FILE))
-except auth.SecretsError as e:
-    sys.exit(f"Refusing to start without a login: {e}")
+except (auth.SecretsError, auth.ProxyConfigError) as e:
+    sys.exit(f"Refusing to start: {e}")
 
 
 def get_file_size(size):
