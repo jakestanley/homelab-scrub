@@ -11,6 +11,7 @@ A web app for quickly reviewing a video library. Every video gets a short, fast-
 - **Retries**: failed previews are retried with increasing delays, and can be retried by hand
 - **Tagging, filtering (by name, tag, folder), sorting, deletion**
 - **Swipe to sort** (`/swipe`): random videos one at a time; swipe left to delete, right to keep (tags it `keep` so it isn't shown again), with a few seconds to undo a delete
+- **Login**: one username and password protects every page and API call
 - **Low system impact**: ffmpeg runs at the lowest CPU and IO priority
 
 ## Quick start
@@ -19,7 +20,15 @@ A web app for quickly reviewing a video library. Every video gets a short, fast-
 ./run.sh
 ```
 
-The first run creates `.env` from `.env.example` and exits so you can edit it. Then run it again and open http://localhost:5003.
+The first run creates `.env` from `.env.example` and exits so you can edit it. Then choose a login and start it:
+
+```bash
+./run.sh                   # installs dependencies, then stops because there's no login yet
+venv/bin/python auth.py    # asks for a username and password, creates secrets.yaml
+./run.sh
+```
+
+Open http://localhost:5003.
 
 Requires Python 3.9+ and ffmpeg/ffprobe (with libvpx-vp9).
 
@@ -38,6 +47,21 @@ Set in `.env` (see `.env.example`):
 | `JELLYFIN_TRICKPLAY_INTERVAL` | `10` | Jellyfin's trickplay interval setting, in seconds |
 | `PORT` | `5003` | HTTP port |
 | `DEBUG` | `false` | Flask debug mode |
+| `TRICKPLAY_SECRETS_FILE` | `./secrets.yaml` | Login credentials file |
+| `BEHIND_HTTPS_PROXY` | `false` | Set to `true` behind an HTTPS reverse proxy |
+
+## Login
+
+`venv/bin/python auth.py` creates `secrets.yaml`, which holds the username, a password hash and the key that signs session cookies (see `secrets.example.yaml`). The app won't start without it. To change the password, delete `secrets.yaml`, run the command again and restart; this signs everyone out.
+
+- Everything needs a login except `/login`, `/health` and `/static`. New routes are protected automatically.
+- Sessions last 30 days. Logging out clears the cookie in that browser only.
+- After 5 failed logins in 5 minutes, that address has to wait.
+- POST requests from other sites are refused.
+
+Over plain HTTP, the password and cookie can be read by anyone able to intercept the traffic. Behind nginx with HTTPS, set `BEHIND_HTTPS_PROXY=true`. The app's own port should then only be reachable by the proxy, because the app trusts the `X-Forwarded-*` headers it receives.
+
+Run the tests with `venv/bin/python -m unittest discover -s tests -t .`
 
 ## Jellyfin trickplay
 
@@ -71,6 +95,8 @@ find "$VIDEO_DIR" -name '*_scrub.webm' -delete
 ```
 
 ## API
+
+All need a login (`401` without one), except `GET /health`.
 
 - `GET /api/files` - paginated video list (`page`, `per_page`, `sort`, `name`, `tag`, `folder`)
 - `GET /api/folders` - folders containing videos, relative to `VIDEO_DIR`

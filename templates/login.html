@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Log in - Scrub Manager</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+            color: #0f172a;
+            background: linear-gradient(135deg, #eef2ff 0%, #fdf2f8 45%, #f4f6fb 100%);
+        }
+
+        form {
+            width: 100%;
+            max-width: 360px;
+            padding: 28px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            background: #fff;
+            border-radius: 16px;
+            box-shadow: 0 16px 40px rgba(15, 23, 42, 0.08);
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 1.5rem;
+        }
+
+        label {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            font-size: 0.9rem;
+            color: #6b7280;
+        }
+
+        input,
+        button {
+            font: inherit;
+            font-size: 1rem;
+            padding: 12px;
+            border-radius: 12px;
+        }
+
+        input {
+            border: 1px solid #e2e8f0;
+            background: #f1f5f9;
+            color: #0f172a;
+        }
+
+        input:focus {
+            outline: 2px solid #2563eb;
+        }
+
+        button {
+            border: none;
+            background: #2563eb;
+            color: #fff;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .error {
+            margin: 0;
+            padding: 12px;
+            border-radius: 12px;
+            background: #fee2e2;
+            color: #991b1b;
+            font-size: 0.9rem;
+        }
+    </style>
+</head>
+<body>
+    <form method="post" action="/login">
+        <h1>Scrub Manager</h1>
+        {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+        <input type="hidden" name="next" value="{{ next_path }}">
+        <label>
+            Username
+            <input type="text" name="username" autocomplete="username" autocapitalize="none" required autofocus>
+        </label>
+        <label>
+            Password
+            <input type="password" name="password" autocomplete="current-password" required>
+        </label>
+        <button type="submit">Log in</button>
+    </form>
+</body>
+</html>

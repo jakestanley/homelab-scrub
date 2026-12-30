@@ -581,6 +581,9 @@
                 <div class="hero-buttons">
                     <button type="button" class="btn primary" onclick="scanFiles()" title="Scan the video directory now instead of waiting for the next background scan.">Scan Now</button>
                     <a class="btn primary ghost" href="/swipe" title="Go through random videos one at a time: swipe left to delete, right to keep.">Swipe to Sort</a>
+                    <form method="post" action="/logout" style="margin: 0;">
+                        <button type="submit" class="btn primary ghost">Log Out</button>
+                    </form>
                 </div>
                 <p class="action-note" id="scanInfo">The video directory is scanned automatically in the background.</p>
             </div>
@@ -675,6 +678,7 @@
         </div>
     </div>
 
+    <script src="/static/session.js"></script>
     <script>
         let currentPage = 1;
         let totalFiles = 0;

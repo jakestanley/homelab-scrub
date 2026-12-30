@@ -6,12 +6,17 @@ import sys
 
 from flask import Flask, jsonify, render_template, request, send_file
 
+import auth
 import config
 import scrubber
 import store
 import worker
 
 app = Flask(__name__)
+try:
+    auth.init_app(app, auth.load_secrets(config.SECRETS_FILE))
+except auth.SecretsError as e:
+    sys.exit(f"Refusing to start without a login: {e}")
 
 
 def get_file_size(size):
@@ -208,4 +213,5 @@ if __name__ == '__main__':
     worker.start()
     signal.signal(signal.SIGINT, shutdown)
     signal.signal(signal.SIGTERM, shutdown)
-    app.run(debug=config.DEBUG, host='0.0.0.0', port=config.PORT, use_reloader=False)
+    # The interactive debugger runs outside the app's routes, so the login wouldn't protect it
+    app.run(debug=config.DEBUG, host='0.0.0.0', port=config.PORT, use_reloader=False, use_debugger=False)

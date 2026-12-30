@@ -28,6 +28,11 @@ SCRUB_DIR = _path('SCRUB_DIR', '~/.local/share/trickplay/scrubs')
 PORT = _int('PORT', 5003)
 DEBUG = os.environ.get('DEBUG', 'false').lower() == 'true'
 
+# Login credentials (see auth.py)
+SECRETS_FILE = _path('TRICKPLAY_SECRETS_FILE', './secrets.yaml')
+# Only true when every request comes through a reverse proxy that serves HTTPS
+BEHIND_HTTPS_PROXY = os.environ.get('BEHIND_HTTPS_PROXY', 'false').lower() == 'true'
+
 # Number of concurrent preview generators
 MAX_WORKERS = _int('MAX_WORKERS', 1)
 # Seconds between automatic background scans of VIDEO_DIR
